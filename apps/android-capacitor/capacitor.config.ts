@@ -12,6 +12,7 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: !isProduction,
+    adjustMarginsForEdgeToEdge: 'auto',
     captureInput: true,
     webContentsDebuggingEnabled: !isProduction,
   },
@@ -21,7 +22,7 @@ const config: CapacitorConfig = {
       backgroundColor: '#0b1220',
     },
     StatusBar: {
-      overlaysWebView: true,
+      overlaysWebView: false,
       style: 'DARK',
       backgroundColor: '#0b1220',
     },
