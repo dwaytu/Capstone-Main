@@ -19,7 +19,7 @@
 | E-007 | 9 | 9.b | Backend/API | Heartbeat accuracy and tracking smoke | `docs/plan/capstone-readiness-20260502/evidence/latest-readiness-report.md` | `tracking_smoke_script` | PASS | Codex | 2026-05-02 15:54 +08:00 |
 | E-008 | 12 | 12.c | Backend/API | MDR operations-health endpoint gate | `docs/plan/capstone-readiness-20260502/evidence/latest-readiness-report.md` | `api_mdr_ops_health` | PASS | Codex | 2026-05-02 15:54 +08:00 |
 | E-009 | 2 | 2.a | Backend/DB | Role account provisioning for controlled QA | `scripts/provision-capstone-accounts.ps1` | provisioning output (superadmin/admin/supervisor/guard) | PASS | Codex | 2026-05-02 15:04 +08:00 |
-| E-010 | 13 | 13.e | Backend/DB | Backup artifact generation | `docs/plan/capstone-readiness-20260502/evidence/OBJ13-SUB13E-backend-db-backup-20260502-1556.sql` | `pg_dump` | PASS | Codex | 2026-05-02 15:56 +08:00 |
+| E-010 | 13 | 13.e | Backend/DB | Backup artifact generation | Restricted database backup (retained locally) | `pg_dump` | PASS | Codex | 2026-05-02 15:56 +08:00 |
 | E-011 | 13 | 13.e | Backend/DB | Restore drill into isolated database | `docs/plan/capstone-readiness-20260502/RELEASE_OPS_HARDENING_REPORT.md` | `psql` restore to `guard_firearm_system_restore_test` | PASS | Codex | 2026-05-02 15:57 +08:00 |
 | E-012 | 13 | 13.b | Desktop | Desktop runtime packaging validation | `apps/desktop-tauri/src-tauri/target/release/bundle/` | `npm run build:desktop` | PASS | Codex | 2026-05-02 23:05 +08:00 |
 | E-013 | 13 | 13.c | Android | Android runtime web-asset sync validation | `apps/android-capacitor/android/app/src/main/assets/public/index.html` | `npm run build:android` | PASS | Codex | 2026-05-02 23:06 +08:00 |

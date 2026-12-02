@@ -6,6 +6,9 @@ env/
 __pycache__/
 .DS_Store
 .env
+.env.*
+!.env.example
+!.env.*.example
 .idea/
 .vscode/
 *.swp
@@ -14,8 +17,16 @@ __pycache__/
 # Android release signing — never commit these
 *.keystore
 *.jks
+*.p12
+*.pfx
+*.key
 sentinel-android-secrets.txt
-tmp/sentinel-production-pre-capstone-*.dump
+
+# Database exports are operational data.
+*.dump
+*.backup
+*.sql.gz
+*-db-backup-*.sql
 
 # Generated app dependencies/build outputs
 node_modules/

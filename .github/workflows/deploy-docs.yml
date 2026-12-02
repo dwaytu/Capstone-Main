@@ -12,8 +12,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -23,6 +21,10 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -30,9 +32,28 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
-      - name: Copy screenshots into docs folder
-        run: cp -r screenshots docs/screenshots
+      - name: Stage public documentation
+        shell: bash
+        env:
+          PAGES_DIR: ${{ runner.temp }}/sentinel-pages
+        run: |
+          set -euo pipefail
+          mkdir -p "$PAGES_DIR"
+          cp -a docs/. "$PAGES_DIR/"
+          cp -r screenshots "$PAGES_DIR/screenshots"
+
+          # Pages artifacts must contain regular public files, not links or database backups.
+          find "$PAGES_DIR" -type l -delete
+          find "$PAGES_DIR" -type f \( \
+            -iname '*.dump' -o -iname '*.dump.*' \
+            -o -iname '*.backup' -o -iname '*.backup.*' \
+            -o -iname '*backup*.sql' -o -iname '*.sql.gz' \
+            -o -iname '*.sql.bz2' -o -iname '*.sql.xz' \
+            -o -iname '*.sql.zst' -o -iname '*.sql.zip' \
+          \) -delete
 
       - name: Setup Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
@@ -40,7 +61,7 @@ jobs:
       - name: Upload docs artifact
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
-          path: 'docs'
+          path: ${{ runner.temp }}/sentinel-pages
 
       - name: Deploy to GitHub Pages
         id: deployment

@@ -37,27 +37,41 @@ jobs:
       api_base_url: ${{ steps.config.outputs.api_base_url }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
           persist-credentials: false
           submodules: recursive
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
 
       - name: Resolve release version metadata
         id: version
         shell: bash
+        env:
+          DISPATCH_RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           set -euo pipefail
 
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            VERSION_INPUT="${{ github.event.inputs.release_version }}"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VERSION_INPUT="$GITHUB_REF_NAME"
+            if [[ ! "$VERSION_INPUT" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Published release tags must use the format vMAJOR.MINOR.PATCH."
+              exit 1
+            fi
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "${DISPATCH_RELEASE_VERSION#v}" != "${VERSION_INPUT#v}" ]; then
+              echo "::error::The dispatched release version must match the selected Git tag."
+              exit 1
+            fi
           else
-            VERSION_INPUT="${{ github.ref_name }}"
+            VERSION_INPUT="$DISPATCH_RELEASE_VERSION"
+            if [[ ! "$VERSION_INPUT" =~ ^[vV]?[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Enter a valid release version, such as v1.2.3."
+              exit 1
+            fi
           fi
 
           node scripts/release-version.js --version "$VERSION_INPUT" --github-output "$GITHUB_OUTPUT" --env-output .release.env
@@ -65,23 +79,39 @@ jobs:
       - name: Resolve API base URL
         id: config
         shell: bash
+        env:
+          DISPATCH_API_BASE_URL: ${{ inputs.api_base_url }}
         run: |
-          set -euo pipefail
+          node <<'NODE'
+          const { appendFileSync } = require('node:fs')
+          const apiBaseUrl = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch'
+            ? process.env.DISPATCH_API_BASE_URL
+            : 'https://backend-production-0c47.up.railway.app'
 
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            API_BASE_URL="${{ github.event.inputs.api_base_url }}"
-          else
-            API_BASE_URL="https://backend-production-0c47.up.railway.app"
-          fi
+          let parsed
+          try {
+            parsed = new URL(apiBaseUrl)
+          } catch {
+            console.error('::error::The API base URL must be a valid HTTPS URL.')
+            process.exit(1)
+          }
 
-          echo "api_base_url=$API_BASE_URL" >> "$GITHUB_OUTPUT"
+          if (!/^https:\/\/[^/]/i.test(apiBaseUrl) || /[\s\\?#]/.test(apiBaseUrl) || parsed.username || parsed.password) {
+            console.error('::error::The API base URL must use HTTPS and omit credentials, query strings, and fragments.')
+            process.exit(1)
+          }
+
+          appendFileSync(process.env.GITHUB_OUTPUT, `api_base_url=${apiBaseUrl}\n`)
+          NODE
 
       - name: Generate release notes and What's New summary
         shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.release_tag }}
         run: |
           set -euo pipefail
           node scripts/generate-release-notes.js \
-            --version "${{ steps.version.outputs.release_tag }}" \
+            --version "$RELEASE_TAG" \
             --output release-notes.md \
             --summary-output whats-new.txt
 
@@ -99,14 +129,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 1
           persist-credentials: false
           submodules: recursive
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
@@ -141,14 +171,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 1
           persist-credentials: false
           submodules: recursive
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
@@ -159,10 +189,12 @@ jobs:
         run: npm ci
 
       - name: Sync release version across wrappers
-        run: node scripts/sync-release-version.js --version "${{ needs.prepare.outputs.release_tag }}"
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+        run: node scripts/sync-release-version.js --version "$RELEASE_TAG"
 
       - name: Download release metadata
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: release-metadata
           path: .release
@@ -182,7 +214,7 @@ jobs:
           export VITE_WHATS_NEW="$WHAT_NEW_TEXT"
           npm run release:web --prefix DasiaAIO-Frontend
           tar -czf sentinel-web-dist.tar.gz -C DasiaAIO-Frontend app-dist
-          node scripts/rename-artifacts.js --platform web --version "${{ needs.prepare.outputs.release_tag }}" --input sentinel-web-dist.tar.gz --output-dir release-files
+          node scripts/rename-artifacts.js --platform web --version "$VITE_APP_VERSION" --input sentinel-web-dist.tar.gz --output-dir release-files
 
       - name: Upload web artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -198,14 +230,14 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 1
           persist-credentials: false
           submodules: recursive
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
@@ -225,35 +257,40 @@ jobs:
         run: npm ci
 
       - name: Sync release version across wrappers
-        run: node scripts/sync-release-version.js --version "${{ needs.prepare.outputs.release_tag }}"
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+        run: node scripts/sync-release-version.js --version "$env:RELEASE_TAG"
 
       - name: Download release metadata
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: release-metadata
           path: .release
 
       - name: Build desktop installers
         shell: pwsh
+        env:
+          VITE_API_BASE_URL: ${{ needs.prepare.outputs.api_base_url }}
+          VITE_APP_VERSION: ${{ needs.prepare.outputs.release_tag }}
+          VITE_LATEST_RELEASE_API_URL: https://api.github.com/repos/dwaytu/Capstone-Main/releases/latest
+          VITE_RELEASE_DOWNLOAD_URL: https://github.com/dwaytu/Capstone-Main/releases/latest
+          VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
+          NODE_ENV: production
         run: |
-          $env:VITE_API_BASE_URL = "${{ needs.prepare.outputs.api_base_url }}"
-          $env:VITE_APP_VERSION = "${{ needs.prepare.outputs.release_tag }}"
-          $env:VITE_LATEST_RELEASE_API_URL = "https://api.github.com/repos/dwaytu/Capstone-Main/releases/latest"
-          $env:VITE_RELEASE_DOWNLOAD_URL = "https://github.com/dwaytu/Capstone-Main/releases/latest"
-          $env:VITE_VAPID_PUBLIC_KEY = "${{ vars.VITE_VAPID_PUBLIC_KEY }}"
           $env:VITE_WHATS_NEW = (Get-Content .release/whats-new.txt -Raw).Trim()
-          $env:NODE_ENV = "production"
           npm run release:desktop --prefix DasiaAIO-Frontend
 
       - name: Rename desktop artifacts
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
         run: |
           New-Item -ItemType Directory -Force -Path release-files | Out-Null
           Get-ChildItem "apps/desktop-tauri/src-tauri/target-release/release/bundle/msi/*.msi" | ForEach-Object {
-            node scripts/rename-artifacts.js --platform desktop --version "${{ needs.prepare.outputs.release_tag }}" --input $_.FullName --output-dir release-files
+            node scripts/rename-artifacts.js --platform desktop --version "$env:RELEASE_TAG" --input $_.FullName --output-dir release-files
           }
           Get-ChildItem "apps/desktop-tauri/src-tauri/target-release/release/bundle/nsis/*.exe" | ForEach-Object {
-            node scripts/rename-artifacts.js --platform desktop --version "${{ needs.prepare.outputs.release_tag }}" --input $_.FullName --output-dir release-files
+            node scripts/rename-artifacts.js --platform desktop --version "$env:RELEASE_TAG" --input $_.FullName --output-dir release-files
           }
 
       - name: Upload desktop artifacts
@@ -270,14 +307,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 1
           persist-credentials: false
           submodules: recursive
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
@@ -321,11 +358,17 @@ jobs:
         working-directory: apps/android-capacitor
         run: npm ci
 
+      - name: Audit Android build dependencies
+        working-directory: apps/android-capacitor
+        run: npm audit --audit-level=high
+
       - name: Sync release version across wrappers
-        run: node scripts/sync-release-version.js --version "${{ needs.prepare.outputs.release_tag }}"
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+        run: node scripts/sync-release-version.js --version "$RELEASE_TAG"
 
       - name: Download release metadata
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: release-metadata
           path: .release
@@ -422,25 +465,25 @@ jobs:
       contents: write
     steps:
       - name: Download web artifacts
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: release-web
           path: release-files
 
       - name: Download desktop artifacts
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: release-desktop
           path: release-files
 
       - name: Download Android artifacts
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: release-android
           path: release-files
 
       - name: Download release metadata
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: release-metadata
           path: release-meta

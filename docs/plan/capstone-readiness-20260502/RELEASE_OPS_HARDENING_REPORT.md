@@ -27,7 +27,7 @@ Date: 2026-05-02
 4. Backup and restore drill
 - Backup:
   - `docker exec guard-firearm-postgres pg_dump -U postgres -d guard_firearm_system`
-  - Artifact: `docs/plan/capstone-readiness-20260502/evidence/OBJ13-SUB13E-backend-db-backup-20260502-1556.sql`
+  - Artifact: Restricted database backup (retained locally)
 - Restore validation:
   - created isolated database `guard_firearm_system_restore_test`
   - restored backup successfully via `psql` pipe input
