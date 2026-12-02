@@ -24,5 +24,13 @@
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
     "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "@capacitor/cli": {
+      "rimraf": {
+        "glob": "15.0.0"
+      },
+      "tar": "8.0.5"
+    }
   }
 }
