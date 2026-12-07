@@ -4218,3 +4218,37 @@ SENTINEL orchestration now follows a software-company delegation structure:
 - Keep the opt-in inbox cursor and new readiness route additive. The existing notification preview and health response contracts remain available. The Railway readiness switch and versioned schema cutover require separate review.
 - The local implementation passed locked Rust 1.93.1 checks, 80 unit tests, 29 isolated PostgreSQL tests, and 50 isolated HTTP cases. A fixture process returned readiness 503 during database suspension, recovered to 200, and drained on SIGTERM. Frontend type checking, build, and 30 targeted tests passed.
 - rustqual 1.8.3 reported 1,864 findings against the 1,892-finding baseline. The service-to-handler import cycle was removed. The advisory architecture rule detects the forbidden top-level import in a scratch fixture. Its score and call-graph heuristics do not measure runtime coverage.
+
+### 2026-12-06 — Android GPS permission recovery
+
+- Capacitor location separates the device-wide Location switch from permission denial and rejects approximate-only access for precise tracking. Automatic retries check silently after the initial OS prompt. The explicit permission action retries native tracking before opening optional notification permission UI and leaves background permission settings alone.
+- A debug build on the Pixel 7 API 34 emulator showed the Location-disabled notice, recovered on Retry, and delivered simulated precise heartbeats to an isolated API in the foreground and after pressing Home. ADB did not enumerate the physical phone.
+- The physical phone subsequently connected over ADB. The installed v1.2.10 app had Precise Location permission, device Location enabled, and a foreground tracking service. Android marked the GPS and network providers as mock, and their latest reported fixes were about 44 hours old. The inspection did not change phone settings or install an APK.
+
+### 2026-12-06 Calendar event filters
+
+- Calendar event filters use theme tokens for consistent selected and unselected states. Fixed-size icons keep buttons from moving during selection. Show All clears the filter, and pressing a selected category returns to Show All.
+- The production bundle and TypeScript checks passed. Five Calendar unit tests and eleven presentation workflow browser tests passed, including filter checks at 320, 390, 768, and 1440 pixels in both themes.
+
+### 2026-12-07 Support ticket queue
+
+- Support Tickets opens the paginated All tickets view for supervisors, admins, and superadmins. Staff can filter by status, inspect individual guard and personal queues, and start or resolve tickets from the list or detail. The personal guard endpoint and submission remain in place.
+- Ticket status updates use the existing schema and audit middleware. Updates preserve legacy tickets without requesters and do not count as activity by the ticket author.
+- The Vite build, both TypeScript checks, 21 guard dashboard tests, two ticket queue browser layouts, and isolated HTTP and legacy PostgreSQL tests passed.
+
+### 2026-12-07 Feedback Intelligence pagination
+
+- Feedback Intelligence shows 20 submissions per page in the desktop table and mobile cards. The summary still uses all submissions, and refresh corrects the current page if the result set shrinks. TypeScript and all three feedback browser tests passed.
+
+### 2026-12-07 Analytics reporting dates
+
+- Analytics now opens with From and To prefilled for the most recent 30 Philippine dates. Attendance and evaluations use the inclusive selected dates. Print and Excel use the period confirmed by the API. Legacy relative-days callers still work.
+- The Vite build, TypeScript, four Analytics unit tests, two browser print/export checks, and the isolated reporting HTTP test passed. The HTTP fixture covered both Manila midnight boundaries. Roll out the backend before the frontend because the revised screen checks the returned period.
+
+### 2026-12-07 Armored Cars trip history pagination
+
+- Armored Cars Trip history shows 20 records per page in both the desktop table and mobile cards. The existing trip feed still supplies the full fleet summary. TypeScript and all three vehicle-maintenance browser tests passed.
+
+### 2026-12-07 Mission History page size
+
+- Mission History now shows 20 missions per page. The updated browser test verified 20, 20, and 3 results across three pages at desktop and phone widths, including keyboard navigation.
